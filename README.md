@@ -107,7 +107,7 @@ repository root.
 pip install -r requirements.txt
 ```
 
-**Windows PowerShell:**
+**Windows PowerShell:** copy `set_env.example.ps1` to `set_env.ps1` (git-ignored), put your key in, and run `. .\set_env.ps1`. It sets:
 
 ```powershell
 New-Item -ItemType Directory -Force -Path llm_data | Out-Null

@@ -8,3 +8,8 @@ __pycache__/
 *.pyc
 .venv/
 data/synthetic_features.csv
+
+# Local secrets - copy set_env.example.ps1 to set_env.ps1
+set_env.ps1
+set_env.bat
+.env

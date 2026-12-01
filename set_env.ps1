@@ -1,8 +1,0 @@
-﻿$Env:LLM_PROVIDER        = "openrouter"
-$Env:OPENROUTER_API_KEY  = "REMOVED_OPENROUTER_KEY"
-$Env:OPENROUTER_MODEL    = "openai/gpt-4o-mini"
-$Env:ENABLE_MOCK_LLM     = "false"
-$Env:ENABLE_LLM_REPORT   = "true"
-$Env:ENABLE_ANOMALY      = "true"
-$Env:LLM_REPORT_DB_PATH  = "C:\Users\USER\llm_data\llm_report.db"
-$Env:LLM_ANOMALY_DB_PATH = "C:\Users\USER\llm_data\llm_anomaly.db"
