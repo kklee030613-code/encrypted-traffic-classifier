@@ -1,19 +1,29 @@
-# Raw captures can contain private data (IPs, hostnames) and get large - share them outside git
+# Raw captures and generated data
 data/raw/
 data/synthetic/
+data/synthetic_features.csv
 *.pcap
 *.pcapng
 models/
-__pycache__/
-*.pyc
-.venv/
-data/synthetic_features.csv
 
-# Local secrets - copy set_env.example.ps1 to set_env.ps1
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+
+# Local secrets and API test files
+.env
+.env.*
+!.env.example
 set_env.ps1
 set_env.bat
-.env
+set_env.sh
+body.json
+models.json
 
-# Local SQLite databases
-*.db
+# Local LLM data and SQLite files
 llm_data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
