@@ -12,6 +12,8 @@ capture.py      →  data/raw/<app>/*.pcap        (labeled captures)
 features.py     →  data/features.csv             (one row per flow)
 train.py        →  models/model.joblib           (best model + report)
 live_demo.py    →  real-time classification of live traffic
+```
+
 A flow = bidirectional 5-tuple (protocol, IPs, ports), cut into windows of at most 30 s.
 Per flow we extract ~40 features: packet/byte counts per direction, size and inter-arrival-time statistics,
 rates, and the signed sizes of the first 10 packets (+ = upload, − = download).
@@ -56,11 +58,33 @@ python -m src.live_predict --model models/window_model.joblib --iface "Wi-Fi"   
 python -m src.live_predict --model models/window_model.joblib --pcap some_capture.pcapng # replay a file
 Columns, results and the demo record: docs/week10_demo_record.md.
 
-Classroom demo: dashboard and auto QoS
-classroom-demo/ has a standalone dashboard (team9-demo.html, open it in Chrome/Edge) that replays
-prediction logs (--log CSV from src.live_predict) or feature CSVs, and team9-qos.ps1, which turns the
-latest two predictions into a Windows QoS policy (Preview / Apply / Status / Clear; Apply needs admin).
-See the guide in that folder.
+## Week 13: Traffic dashboard and auto QoS
+
+### Replay traffic in the dashboard
+
+1. Open [team9-demo.html](classroom-demo/team9-demo.html) locally in Chrome or Edge. The built-in demo runs offline without Python, packet capture, or administrator access.
+2. Click **재생** (Play) to replay the sample or **CSV 열기** (Open CSV) to load [example predictions](classroom-demo/example-predictions.csv) or a [recorded prediction log](demo/live_youtube.csv).
+3. Review the current app, the traffic timeline, and each app's share by bytes over the latest 12 five-second windows. The chart shows upload and download separately when the CSV has `send_bytes` and `recv_bytes`. Logs with only `total_bytes` show combined traffic. The share calculation assigns all bytes in a window to its app.
+
+To create your own prediction log, run this from the repository root. Live capture on Windows requires Npcap and an elevated terminal. To replay a capture instead, replace `--iface "Wi-Fi"` with `--pcap <capture-file>`.
+
+```powershell
+python -m src.live_predict --model models/window_model.joblib --iface "Wi-Fi" --log demo/team9-predictions.csv
+```
+
+The dashboard reads the classifier's `predicted` column or the demo CSV's `prediction` column. A feature CSV with only `app_label` is displayed as labeled capture data.
+
+### Preview a Windows QoS policy
+
+When two adjacent prediction records identify the same app, the demo proposes DSCP 46 for games or KakaoTalk, a 5 Mbps outbound cap for a dedicated YouTube test process, or the default policy for web and other traffic.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\classroom-demo\team9-qos.ps1 -PredictionCsv .\classroom-demo\example-predictions.csv
+```
+
+The example ends with two game predictions, so the script proposes DSCP 46. It reads the CSV once per run. To test a policy change, use the script's `Apply`, `Status`, and `Clear` modes in an elevated Windows PowerShell session. See the [Korean guide](team9-classroom-guide-ko.md) for executable paths and cleanup. Windows applies these policies to the selected executable's outbound traffic.
+
+The dashboard's latency panel is a simulation. At 115% load on the modeled 10 Mbps link, it shows 190 ms with QoS off and 24 ms with QoS on. Actual Windows latency and packet loss still need to be measured.
 
 LLM Extensions (Report Chatbot & Anomaly Alert)
 Two LLM-powered modules built on top of the 5-second classifier outputs (using Python standard library only; no extra pip packages required):
@@ -150,3 +174,4 @@ Team doc: https://docs.google.com/document/d/12SZTmh0J75AUXhv_bg8-aJhIH3VihcRrUM
 ### 푸시 전 마지막 확인
 ```powershell
 git status
+```
