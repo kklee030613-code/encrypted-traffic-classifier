@@ -21,8 +21,8 @@ def load_csv(path, mode="report"):
         report: 시각이 없는 feature 행은 현재 시각 사용
         anomaly: 시각이 없으면 00:00:00 사용
 
-    prediction CSV는 README 명세대로 업로드 방향을 알 수 없으므로
-    send_bytes=0, recv_bytes=total_bytes로 처리합니다.
+    prediction CSV에 send_bytes와 recv_bytes 열이 있으면 그대로 사용합니다.
+    없는 예전 로그는 send_bytes=0, recv_bytes=total_bytes로 처리합니다.
     """
     records = []
 
@@ -59,8 +59,9 @@ def load_csv(path, mode="report"):
                         default=0.0,
                         kind=float,
                     )
-                    send_bytes = 0
-                    recv_bytes = total_bytes
+                    has_direction = {"send_bytes", "recv_bytes"} <= fields
+                    send_bytes = _number(row.get("send_bytes")) if has_direction else 0
+                    recv_bytes = _number(row.get("recv_bytes")) if has_direction else total_bytes
 
                 else:
                     app = (row.get("app_label") or "").strip() or "unknown"

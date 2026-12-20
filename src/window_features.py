@@ -111,6 +111,9 @@ def main():
     if args.pcap:
         jobs.append((args.label or "unknown", Path(args.pcap)))
     if args.raw:
+        if not Path(args.raw).is_dir():
+            p.error(f"{args.raw} not found. Raw captures are not in the repository (private data); "
+                    "use the included data/full_features.csv, or capture your own with src.capture")
         for app_dir in sorted(Path(args.raw).iterdir()):
             if app_dir.is_dir():
                 jobs += [(app_dir.name, f) for f in sorted(app_dir.iterdir()) if f.suffix.lower() in PCAP_EXT]
