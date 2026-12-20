@@ -13,7 +13,7 @@
 
 ## 발표 멘트
 
-> 저희는 트래픽 대시보드와 자동 QoS 프로토타입을 만들었습니다. 대시보드에서는 5초마다 모델이 어떤 앱으로 분류했는지, 전송량이 어떻게 바뀌는지 볼 수 있습니다. 같은 앱이 두 번 연속 예측되면 QoS 정책 후보가 표시됩니다. 예를 들어 게임은 우선 처리 후보이고, YouTube에는 대역폭 제한을 제안합니다. 화면에 나온 지연은 시뮬레이션 결과입니다. 오늘은 예측 로그에 업로드와 다운로드를 따로 기록할지, 그리고 어느 환경에서 QoS를 켜기 전과 후의 ping을 비교할지 같이 정하면 좋겠습니다.
+> 저희는 트래픽 대시보드와 자동 QoS 프로토타입을 만들었습니다. 대시보드에서는 5초마다 모델이 어떤 앱으로 분류했는지, 전송량이 어떻게 바뀌는지 볼 수 있습니다. 같은 앱이 두 번 연속 예측되면 QoS 정책 후보가 표시됩니다. 예를 들어 게임은 우선 처리 후보이고, YouTube에는 대역폭 제한을 제안합니다. 화면에 나온 지연은 시뮬레이션 결과입니다. 오늘은 어느 환경에서 QoS를 켜기 전과 후의 ping을 비교할지 같이 정하면 좋겠습니다.
 
 ## 프로젝트의 예측 로그로 시연하기
 
@@ -23,11 +23,11 @@
 python -m src.live_predict --model models/window_model.joblib --iface "Wi-Fi" --log demo/team9-predictions.csv
 ```
 
-대시보드의 **CSV 열기**에서 생성된 `demo/team9-predictions.csv`를 선택합니다. 대시보드와 QoS 스크립트는 `predicted` 열의 구간별 예측값을 읽습니다. 현재 예측 로그에는 총 바이트 수만 기록되므로, 그래프에는 전체 전송률이 표시됩니다. [프로젝트의 live_predict.py](https://github.com/kklee030613-code/encrypted-traffic-classifier/blob/main/src/live_predict.py)
+대시보드의 **CSV 열기**에서 생성된 `demo/team9-predictions.csv`를 선택합니다. 대시보드와 QoS 스크립트는 `predicted` 열의 구간별 예측값을 읽습니다. 예측 로그에는 `send_bytes`와 `recv_bytes`가 함께 기록되므로, 그래프에 업로드와 다운로드가 따로 표시됩니다. 두 열이 없는 예전 로그는 전체 전송률로 표시됩니다. [프로젝트의 live_predict.py](https://github.com/kklee030613-code/encrypted-traffic-classifier/blob/main/src/live_predict.py)
 
 ## 팀에서 논의할 사항
 
-- **예측 로그 형식**. 업로드와 다운로드를 따로 표시하려면 `send_bytes`와 `recv_bytes`를 기록합니다. 여러 캡처를 한 파일로 합칠 때는 `pcap_filename`으로 구분할 수 있습니다. 현재 QoS 판단은 인접한 예측 기록 두 건을 사용합니다. 빈 구간도 기록하면 그 구간에서 연속 횟수를 초기화할 수 있습니다.
+- **예측 로그 형식**. 여러 캡처를 한 파일로 합칠 때는 `pcap_filename`으로 구분할 수 있습니다. 현재 QoS 판단은 인접한 예측 기록 두 건을 사용합니다. 빈 구간도 기록하면 그 구간에서 연속 횟수를 초기화할 수 있습니다.
 - **실시간 연동과 앱별 비율**. 현재 시연 페이지는 CSV를 한 행씩 재생합니다. 실시간으로 연동할 때는 예측 프로세스에서 같은 형식의 기록을 대시보드로 계속 보내는 방안을 논의할 수 있습니다. 현재 앱별 비율은 각 5초 구간의 전체 바이트를 해당 구간의 앱 하나에 배정한 추정치입니다. 여러 앱을 동시에 쓰는 상황에서는 이 점을 고려해 결과를 해석합니다.
 - **QoS 테스트 환경**. Windows 정책은 프로세스에 매칭되며 PC의 송신 트래픽에 적용됩니다. YouTube와 일반 웹페이지가 같은 브라우저 프로세스를 사용하면 그 프로세스의 송신 트래픽 전체가 제한 대상이 됩니다. 제한 실험에는 전용 테스트 프로세스를 쓰거나, 통제된 Linux 게이트웨이에서 트래픽을 구분하는 방안을 논의할 수 있습니다. DSCP에 따른 지연 변화는 병목 장비가 해당 표시를 스케줄링에 반영하는지에 달려 있습니다. [Microsoft QoS 정책 문서](https://learn.microsoft.com/windows-server/networking/technologies/qos/qos-policy-top)
 

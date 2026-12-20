@@ -10,16 +10,43 @@ import argparse
 import csv
 import threading
 import time
+import warnings
 from collections import Counter, deque
 from datetime import datetime
 from pathlib import Path
 
 import joblib
 import pandas as pd
+from sklearn.exceptions import InconsistentVersionWarning
 
-from src.window_features import WINDOW_SEC, Window, guess_local_ip, pcap_windows
+from src.window_features import COLUMNS, WINDOW_SEC, Window, guess_local_ip, pcap_windows
 
-LOG_HEADER = ["time", "truth", "predicted", "confidence", "smoothed", "total_packet", "total_bytes"]
+LOG_HEADER = ["time", "truth", "predicted", "confidence", "smoothed", "total_packet", "total_bytes",
+              "send_bytes", "recv_bytes"]
+
+
+ROOT = Path(__file__).resolve().parent.parent
+BUNDLED_MODEL = ROOT / "models" / "window_model.joblib"
+BUNDLED_DATA = ROOT / "data" / "full_features.csv"
+
+
+def load_model(path):
+    """Load a model. Model files only work with the scikit-learn version that saved them,
+    so for the bundled model a mismatch means retraining from the bundled data (a few seconds)."""
+    if Path(path).resolve() != BUNDLED_MODEL:
+        return joblib.load(path)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", InconsistentVersionWarning)
+            return joblib.load(path)
+    except Exception as e:
+        from src.train_window import make_model
+
+        print(f"{path} was saved with another scikit-learn version ({type(e).__name__}); "
+              "retraining from data/full_features.csv")
+        df = pd.read_csv(BUNDLED_DATA, encoding="utf-8-sig")
+        model = make_model().fit(df[COLUMNS], df["app_label"])
+        return {"model": model, "columns": COLUMNS, "labels": list(model.classes_)}
 
 
 def _check_anomaly_async(stamp: str, app: str, conf: float, feats: dict):
@@ -51,7 +78,7 @@ def _check_anomaly_async(stamp: str, app: str, conf: float, feats: dict):
 class Predictor:
     def __init__(self, model_path, min_pkts, smooth, truth, log_path,
                  save_db=False, anomaly_alert=False, source_name="live"):
-        bundle = joblib.load(model_path)
+        bundle = load_model(model_path)
         self.model, self.columns = bundle["model"], bundle["columns"]
         self.min_pkts, self.truth = min_pkts, truth or ""
         self.recent = deque(maxlen=smooth)
@@ -59,6 +86,7 @@ class Predictor:
         self.save_db = save_db
         self.anomaly_alert = anomaly_alert
         self.source_name = source_name
+        self.checks = []  # running anomaly checks, waited for in summary()
         self.log = None
         if log_path:
             Path(log_path).parent.mkdir(parents=True, exist_ok=True)
@@ -81,7 +109,8 @@ class Predictor:
         mark = "" if not self.truth else ("  O" if smoothed == self.truth else "  X")
         print(f"[{stamp}] {app:10s} {conf:4.0%} | last {len(self.recent)}: {smoothed:10s}"
               f"| {feats['total_packet']:5d} pkts {feats['total_bytes'] / 1024:8.1f} KB{mark}")
-        row = [stamp, self.truth, app, round(conf, 3), smoothed, feats["total_packet"], feats["total_bytes"]]
+        row = [stamp, self.truth, app, round(conf, 3), smoothed, feats["total_packet"], feats["total_bytes"],
+               feats["send_bytes"], feats["recv_bytes"]]
         self.results.append(row)
         if self.log:
             self.writer.writerow(row)
@@ -92,13 +121,18 @@ class Predictor:
             log_window(ts, smoothed, conf, feats, source_file=self.source_name, window_sec=WINDOW_SEC)
 
         if self.anomaly_alert:
-            threading.Thread(
+            check = threading.Thread(
                 target=_check_anomaly_async,
                 args=(stamp, smoothed, conf, dict(feats)),
                 daemon=True,
-            ).start()
+            )
+            check.start()
+            self.checks = [t for t in self.checks if t.is_alive()] + [check]
 
     def summary(self):
+        # Without this, alerts from the last windows are lost when the program exits.
+        for t in self.checks:
+            t.join(timeout=60)
         if self.log:
             self.log.close()
         if not (self.truth and self.results):
